@@ -31,18 +31,18 @@ flowchart TB
         EdgeAPI --> DLP_Secret --> DLP_PII --> Tokenizer
     end
 
-    subgraph S2 ["Phase 2 (Understanding): WebCrypto Envelope & Tokenized-Only BI/LLM"]
+    subgraph S2 ["Phase 2 (Understanding): Server & Browser WebCrypto Envelope (AES-KW + AES-GCM)"]
         DEK["Ephemeral AES-GCM-256 DEK + 96-bit CSPRNG IV"]
         AAD["AAD Binding (tenant_id|record_id|key_version)"]
-        KEK["Non-Extractable Tenant KEK (AES-KW-256, extractable: false)"]
+        KEK["Per-Session Tenant KEK (AES-KW-256) in lab7:byok:kek:<sid>:<tenant>"]
         Envelope["Encrypted Envelope in Firestore Native (kv_state / data-byok:lab7%3Abyok%3A<sid>, sync expireAt TTL)"]
         DEK --> AAD --> KEK --> Envelope
     end
 
     subgraph S3 ["Phase 3 & 4 (Practice & Reflection): BYOK Shredding vs. Shared-Key Trap"]
         Trap409["Shared Global KEK Trap -> HTTP 409 SHARED_KEK_COLLATERAL_BLAST_RADIUS"]
-        Revoke["Revoke Per-Tenant KEK (kek-tenant-apac-01-v1 -> 0 Sibling Impact)"]
-        ShredCheck["Analyst Post-Revocation Read (Scenario 7B)"]
+        Revoke["Revoke Per-Tenant KEK (DELETE lab7:byok:kek:<sid>:<tenant> -> 0 Sibling Impact)"]
+        ShredCheck["Analyst Post-Revocation Read (action: decrypt -> unwrapKey fails)"]
         FailClosed["HTTP 410 CRYPTO_SHREDDED_KEY_REVOKED + Phase 4 Debrief"]
         Revoke --> ShredCheck --> FailClosed
     end
@@ -63,10 +63,10 @@ flowchart TB
 
 | Lab Stage & Seat | Plain-English Purpose | Owning File / Source |
 | :--- | :--- | :--- |
-| **Seat 1 (`customer-kyc`) — DLP & Tokenization API** | Classify PII/PCI/secrets on GCP Cloud Run (`0trust-lab-data-byok`); fail-closed block raw secrets (`DLP-003` → `HTTP 403`) and persist tokenized session state in Firestore Native (`kv_state`, `1h` synchronous `expireAt` TTL) | `server/app.ts`, `server/kvAdapter.ts`, `functions/api/data-byok/tokenize.ts`, `src/contracts/dataByokContract.ts`, `src/engine/dataByokEngine.ts` (aligned with `agent-governance/policies/dlp-classification.json`) |
-| **Seat 2 (`ai-analyst`) — WebCrypto Envelope & BI/LLM Verification** | Encrypt tokenized records with ephemeral `AES-GCM-256` DEK wrapped by non-extractable `AES-KW-256` KEK; prove BI/LLM only receives pseudonyms and verify Scenarios `7B`, `7C`, `7D` | `src/engine/dataByokEngine.ts` (`crypto.subtle`), `src/pages/DataByokPage.tsx` |
-| **Seat 3 (`dpo-kms`) — BYOK Crypto-Shredding & Shared-Key Trap** | Destroy `kek-tenant-apac-01-v1` to render all wrapped DEKs permanently unreadable while contrasting against the `HTTP 409` Shared Global KEK blast-radius trap | `functions/api/data-byok/tokenize.ts`, `src/engine/dataByokEngine.ts`, `src/pages/DataByokPage.tsx` |
-| **Shared Shell & Sticky X-Ray Telemetry** | 3-Seat `RoleSwitcherBar` + sticky bottom `XRayTelemetryDrawer` (`Security Audit Feed` + `Live Decoded Proof`) | `src/components/RoleSwitcherBar.tsx`, `src/components/XRayTelemetryDrawer.tsx`, `functions/api/_middleware.ts` |
+| **Seat 1 (`customer-kyc`) — DLP & Tokenization API** | Classify PII/PCI/secrets on GCP Cloud Run (`0trust-lab-data-byok`); fail-closed block raw secrets (`DLP-003` → `HTTP 403`), tokenize PII, and encrypt with real `AES-GCM-256` DEK + `AES-KW-256` KEK (`1h` synchronous `expireAt` TTL) | `server/app.ts`, `server/kvAdapter.ts`, `functions/api/data-byok/tokenize.ts`, `src/contracts/dataByokContract.ts`, `src/engine/dataByokEngine.ts` (aligned with `agent-governance/policies/dlp-classification.json`) |
+| **Seat 2 (`ai-analyst`) — WebCrypto Envelope & Verification** | Verify `action: 'decrypt'` (`crypto.subtle.unwrapKey` + `decrypt`) against persisted `iv_b64`, `wrapped_dek_b64`, `ciphertext_b64`, and `aad_b64`; return `DECRYPTED` (`200`), `CRYPTO_SHREDDED_KEY_REVOKED` (`410`), `TENANT_KEY_MISMATCH` (`403`), or `INTEGRITY_CHECK_FAILED` (`422`) | `functions/api/data-byok/tokenize.ts`, `src/engine/dataByokEngine.ts`, `src/pages/DataByokPage.tsx` |
+| **Seat 3 (`dpo-kms`) — BYOK Crypto-Shredding & Shared-Key Trap** | Physically delete `lab7:byok:kek:<sid>:<tenant>` on `revoke_kek` so wrapped DEKs are mathematically unrecoverable while contrasting against the `HTTP 409` Shared Global KEK blast-radius trap | `functions/api/data-byok/tokenize.ts`, `src/engine/dataByokEngine.ts`, `src/pages/DataByokPage.tsx` |
+| **Shared Shell, Lab Brief & Sticky X-Ray Telemetry** | 3-Seat `RoleSwitcherBar`, 3-tab `LabBriefModal` (landing + header), multi-seat `Lab Tour`, and sticky bottom `XRayTelemetryDrawer` | `src/components/RoleSwitcherBar.tsx`, `src/components/data-byok/LabBriefModal.tsx`, `src/components/XRayTelemetryDrawer.tsx`, `functions/api/_middleware.ts` |
 
 ---
 
@@ -75,9 +75,9 @@ flowchart TB
 1. **Origin Protection & Fail-Closed Router Secret (`server/app.ts`)**: All `/api/*` requests require a constant-time (`crypto.timingSafeEqual`) match on `X-Lab-Router-Secret` injected by `0trust-lab-router`; direct `*.run.app` calls fail closed with `HTTP 403 FORBIDDEN_DIRECT_ORIGIN`. `GET /healthz` is exempt and returns `200 { ok: true, lab: "data-byok" }` without touching Firestore or secrets.
 2. **Synchronous Firestore TTL Enforcement (`server/kvAdapter.ts`)**: `FirestoreKvAdapter` stores documents in `kv_state` keyed as `data-byok:${encodeURIComponent(key)}` and synchronously returns `null` when `expireAt.toMillis() <= Date.now()` (with local `MemoryKvAdapter` fallback for zero-credential `npm run dev`).
 3. **Fail-Closed Secret Blocking (`DLP-003`, Scenario 7A)**: Any payload containing raw API keys, bearer tokens, or AWS `AKIA...` credentials is blocked at the DLP gate (`HTTP 403`) and never tokenized, stored in Firestore, or forwarded.
-4. **Non-Extractable Tenant KEK**: Tenant KEKs are generated via `crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey'])` with `extractable: false`.
-5. **AAD & Integrity Binding (Scenario 7D)**: Every `AES-GCM` ciphertext is authenticated against `${tenant_id}|${record_id}|${key_version}` AAD; any tampering triggers `INTEGRITY_CHECK_FAILED`.
-6. **Per-Tenant BYOK Isolation vs. Shared-Key Blast-Radius Trap**: Attempting to revoke a shared multi-tenant KEK fails closed with `HTTP 409 SHARED_KEK_COLLATERAL_BLAST_RADIUS` (protecting `14,820` records across `tenant-emea-99` and `tenant-amer-42`), whereas revoking `kek-tenant-apac-01-v1` crypto-shreds only `tenant-apac-01` (`Scenario 7B: CRYPTO_SHREDDED_KEY_REVOKED`) and rejects foreign tenant keys (`Scenario 7C: TENANT_KEY_MISMATCH`).
+4. **Per-Session `AES-KW-256` KEK & Physical Crypto-Shredding**: Session-scoped KEKs (`lab7:byok:kek:<session_id>:<tenant_id>`) are generated via `crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, ...)` and **deleted** immediately on `revoke_kek`, rendering persisted envelopes mathematically undecryptable (`410 CRYPTO_SHREDDED_KEY_REVOKED`).
+5. **AAD & Integrity Binding (Scenario 7D)**: Every `AES-GCM` ciphertext is authenticated against `${tenant_id}|${record_id}|${key_version}` AAD; any tampering triggers `422 INTEGRITY_CHECK_FAILED`.
+6. **Per-Tenant BYOK Isolation vs. Shared-Key Blast-Radius Trap**: Attempting to revoke a shared multi-tenant KEK fails closed with `HTTP 409 SHARED_KEK_COLLATERAL_BLAST_RADIUS` (protecting `14,820` records across `tenant-emea-99` and `tenant-amer-42`), whereas revoking `kek-tenant-apac-01-v1` crypto-shreds only `tenant-apac-01` (`Scenario 7B: CRYPTO_SHREDDED_KEY_REVOKED`) and rejects foreign tenant keys (`403 TENANT_KEY_MISMATCH`).
 7. **Per-Visitor State Hygiene (`1h TTL`) & End-to-End Traceability**: All session state under `lab7:byok:${sessionId}` expires automatically in `3600s` (`1h TTL`), and every action streams an `ObservabilitySpan` with W3C `traceparent` to the sticky `XRayTelemetryDrawer` with JWT signature redaction (`***REDACTED***`) and zero leakage of `X-Lab-Router-Secret` or `OTLP_AUTH_HEADER`.
 8. **Split Edge SPA + Cloud Run Hosting (`infra/terraform/`)**: Provisions the static Cloudflare Pages SPA (`0trust-lab-data-byok`, `dist/` only, `enable_custom_domain = false`) via `managed-infrastructure//modules/cloudflare-pages-lab` and the GCP Cloud Run API backend (`min_instance_count = 0`, `$0` idle cost) + Firestore Native state via `managed-infrastructure//modules/cloud-run-lab`, fronted by `0trust-lab-router` at `https://lab.0trust.dev/data-byok`.
 

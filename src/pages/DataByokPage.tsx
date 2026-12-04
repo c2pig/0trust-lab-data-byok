@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Compass, RotateCcw } from 'lucide-react';
-import { driver } from 'driver.js';
+import { ArrowLeft, Compass, LayoutGrid, RotateCcw } from 'lucide-react';
+import { driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import {
   DataByokSeatId,
@@ -16,15 +16,11 @@ import {
   createDataByokLocalSpan,
   createDataByokSessionId,
   createTraceContext,
-  decryptEnvelopeWithWebCrypto,
-  encryptEnvelopeWithWebCrypto,
-  provisionTenantKek,
   resetByokEngineStore,
   revokeTenantKek
 } from '../engine/dataByokEngine';
 import {
-  buildDataByokSeatBadges,
-  getDataByokActionGates
+  buildDataByokSeatBadges
 } from '../engine/dataByokSelectors';
 import { RoleSeatItem, RoleSwitcherBar } from '../components/RoleSwitcherBar';
 import {
@@ -35,6 +31,7 @@ import { ObservabilitySpan } from '../types';
 
 export interface DataByokPageProps {
   onBack: () => void;
+  onOpenLabFlow?: () => void;
 }
 
 const TENANT_ID = 'tenant-apac-01';
@@ -63,7 +60,7 @@ const INITIAL_SIBLING_TENANTS: SiblingTenantSummary[] = [
   }
 ];
 
-export function DataByokPage({ onBack }: DataByokPageProps) {
+export function DataByokPage({ onBack, onOpenLabFlow }: DataByokPageProps) {
   const [sessionId, setSessionId] = useState<string>(() => createDataByokSessionId());
   const sessionIdRef = useRef<string>(sessionId);
   sessionIdRef.current = sessionId;
@@ -90,9 +87,13 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
   useEffect(() => {
     let mounted = true;
     resetByokEngineStore();
-    provisionTenantKek(TENANT_ID, 1).then((kekState) => {
-      if (mounted) {
-        setTenantKey(kekState);
+    void callDataByokApi<{ tenant_key?: TenantKeyState }>({
+      sessionId: sessionIdRef.current,
+      action: 'provision_kek',
+      tenantId: TENANT_ID
+    }).then((res) => {
+      if (mounted && res.data.tenant_key) {
+        setTenantKey(res.data.tenant_key);
       }
     });
     return () => {
@@ -102,52 +103,87 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
   }, []);
 
   const startLabTour = useCallback(() => {
-    const driverObj = driver({
+    let driverObj: ReturnType<typeof driver> | null = null;
+    const switchSeatAndAdvance = (nextSeat: DataByokSeatId, direction: 'next' | 'prev') => {
+      setActiveSeat(nextSeat);
+      window.setTimeout(() => {
+        if (!driverObj) return;
+        if (direction === 'next') {
+          driverObj.moveNext();
+        } else {
+          driverObj.movePrevious();
+        }
+      }, 60);
+    };
+
+    const steps: DriveStep[] = [
+      {
+        element: '#tour-role-switcher',
+        popover: {
+          title: 'Role 1/3 · Mei-Ling Tan (Customer)',
+          description:
+            '<strong>Objective:</strong> Submit sensitive KYC data and see it tokenized &amp; encrypted with a per-tenant <code class="mono">AES-KW</code> + <code class="mono">AES-GCM</code> envelope.<br/>Switch roles anytime; notification dots signal pending erasure requests.'
+        }
+      },
+      {
+        element: '#tour-workspace',
+        popover: {
+          title: 'Task 1 · Submit KYC &amp; Request Erasure',
+          description:
+            'Submit Mei-Ling’s KYC profile to trigger Edge DLP tokenization + WebCrypto envelope encryption, then click <strong>Request Data Erasure</strong> when ready.',
+          nextBtnText: 'Next: Devon →',
+          onNextClick: () => switchSeatAndAdvance('ai-analyst', 'next')
+        }
+      },
+      {
+        element: '#tour-workspace',
+        popover: {
+          title: 'Role 2/3 · Devon Park (Data Analyst)',
+          description:
+            '<strong>Task:</strong> Analytics only sees masked <code class="mono">tok_...</code> pseudonyms. Click <strong>Run Authorized Read</strong> to verify real <code class="mono">unwrapKey</code> + <code class="mono">decrypt</code> (<code class="mono">200</code> before revocation, <code class="mono">410</code> after shredding).',
+          onPrevClick: () => switchSeatAndAdvance('customer-kyc', 'prev'),
+          nextBtnText: 'Next: Elena →',
+          onNextClick: () => switchSeatAndAdvance('dpo-kms', 'next')
+        }
+      },
+      {
+        element: '#tour-workspace',
+        popover: {
+          title: 'Role 3/3 · Elena Rostova (DPO)',
+          description:
+            '<strong>Task:</strong> Click <strong>Revoke &amp; Shred Key</strong> for <code class="mono">tenant-apac-01</code> to delete the session KEK while leaving sibling tenants isolated.',
+          onPrevClick: () => switchSeatAndAdvance('ai-analyst', 'prev')
+        }
+      },
+      {
+        element: '.xray-drawer',
+        popover: {
+          title: 'X-Ray Telemetry Drawer',
+          description:
+            'Expand this bottom drawer anytime to inspect live W3C <code class="mono">traceparent</code> spans, tokenized DLP outputs, and real <code class="mono">iv_b64</code> / <code class="mono">wrapped_dek_b64</code> / <code class="mono">ciphertext_b64</code> / <code class="mono">aad_b64</code> proofs.'
+        }
+      },
+      {
+        element: '#tour-lab-controls',
+        popover: {
+          title: 'Lab Controls',
+          description:
+            'Use <strong>Lab Tour</strong> to replay this walkthrough, <strong>Lab Brief</strong> for the Scenarios &amp; Objective diagrams, or <strong>Reset</strong> to provision a fresh tenant KEK.',
+          doneBtnText: 'Done',
+          onNextClick: () => {
+            setActiveSeat('customer-kyc');
+            driverObj?.destroy();
+          }
+        }
+      }
+    ];
+
+    driverObj = driver({
       showProgress: true,
       animate: true,
       allowClose: true,
       overlayOpacity: 0.5,
-      steps: [
-        {
-          popover: {
-            title: 'Lab Orientation: Data Masking & BYOK Shredding',
-            description:
-              'Welcome to this interactive lab. You will submit sensitive KYC data, see how analytics only receives tokenized pseudonyms, and prove irreversible crypto-shredding via per-tenant key revocation.'
-          }
-        },
-        {
-          element: '#tour-role-switcher',
-          popover: {
-            title: 'Role Switcher',
-            description:
-              'Switch between Mei-Ling Tan (Customer), Devon Park (Data Analyst), and Elena Rostova (Data Protection Officer). Notification dots indicate pending erasure requests.'
-          }
-        },
-        {
-          element: '#tour-workspace',
-          popover: {
-            title: 'Role Workspace',
-            description:
-              'Start as Mei-Ling Tan in the Privacy & KYC Portal to submit and encrypt her profile, then submit a Data Erasure request.'
-          }
-        },
-        {
-          element: '.xray-drawer',
-          popover: {
-            title: 'X-Ray Telemetry Drawer',
-            description:
-              'Expand this bottom drawer anytime to inspect live HTTP spans, tokenized DLP outputs, and WebCrypto envelope proofs.'
-          }
-        },
-        {
-          element: '#tour-lab-controls',
-          popover: {
-            title: 'Lab Controls',
-            description:
-              'Use Lab Tour to replay this orientation, or Reset to provision a fresh tenant encryption key.'
-          }
-        }
-      ]
+      steps
     });
     driverObj.drive();
   }, []);
@@ -170,11 +206,17 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
     setSessionId(freshSid);
 
     const freshTrace = createTraceContext();
-    const freshKek = await provisionTenantKek(TENANT_ID, 1);
+    const provRes = await callDataByokApi<{ tenant_key?: TenantKeyState }>({
+      sessionId: freshSid,
+      action: 'provision_kek',
+      tenantId: TENANT_ID,
+      correlationId: freshTrace.correlation_id,
+      traceparent: freshTrace.traceparent
+    });
 
     setActiveSeat('customer-kyc');
     setTraceCtx(freshTrace);
-    setTenantKey(freshKek);
+    setTenantKey(provRes.data.tenant_key ?? null);
     setPayloadDraft({ ...LAB7_SAMPLE_PRESETS[0].payload });
     setDlpResult(null);
     setEnvelope(null);
@@ -219,24 +261,29 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
 
     if (result.status === 'PASS') {
       try {
-        const record = await encryptEnvelopeWithWebCrypto(
-          result.sanitized_payload,
-          result.findings,
-          tenantKey,
-          traceCtx.correlation_id,
-          traceCtx.traceparent
-        );
-        const storeRes = await callDataByokApi({
+        const encRes = await callDataByokApi<{
+          envelope?: EncryptedEnvelopeRecord;
+          tenant_key?: TenantKeyState;
+        }>({
           sessionId: currentSid,
-          action: 'store_envelope',
+          action: 'encrypt',
           tenantId: tenantKey.tenant_id,
           correlationId: traceCtx.correlation_id,
           traceparent: traceCtx.traceparent,
-          envelope: record
+          sanitizedPayload: result.sanitized_payload,
+          dlpFindings: result.findings,
+          tenantKeyState: tenantKey
         });
         if (sessionIdRef.current !== currentSid) return;
-        recordSpan(storeRes.span);
-        setEnvelope(record);
+        recordSpan(encRes.span);
+        if (encRes.ok && encRes.data.envelope) {
+          setEnvelope(encRes.data.envelope);
+          if (encRes.data.tenant_key) {
+            setTenantKey(encRes.data.tenant_key);
+          }
+        } else {
+          setEnvelope(null);
+        }
       } catch {
         setEnvelope(null);
       }
@@ -264,41 +311,38 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
     recordSpan(span);
   };
 
-  // Seat 2: Analyst attempts authorized read
+  // Seat 2: Analyst attempts authorized read via real WebCrypto unwrapKey + decrypt
   const handleAnalystRead = async () => {
     if (!envelope || !tenantKey) return;
     const currentSid = sessionIdRef.current;
     setIsBusy(true);
 
-    const res = await decryptEnvelopeWithWebCrypto(
+    const apiRes = await callDataByokApi<DecryptVerificationResult>({
+      sessionId: currentSid,
+      action: 'decrypt',
+      tenantId: TENANT_ID,
+      correlationId: traceCtx.correlation_id,
+      traceparent: traceCtx.traceparent,
       envelope,
-      tenantKey,
-      traceCtx.correlation_id,
-      traceCtx.traceparent
-    );
+      tenantKeyState: tenantKey
+    });
 
     if (sessionIdRef.current !== currentSid) return;
     setIsBusy(false);
-    setDecryptResult(res);
-
-    const span = createDataByokLocalSpan({
-      sessionId: currentSid,
-      method: 'POST',
-      path: res.ok
-        ? '/api/data-byok/decrypt-verify'
-        : '/api/data-byok/decrypt-verify (revoked-kek)',
-      status: res.ok ? 200 : 410,
-      latencyMs: 5,
-      traceparent: res.traceparent,
-      responseSummary: {
-        status: res.status,
-        error_code: res.error_code
-      }
+    recordSpan(apiRes.span);
+    setDecryptResult({
+      ok: Boolean(apiRes.data.ok),
+      status: apiRes.data.status || (apiRes.ok ? 'DECRYPTED' : 'CRYPTO_SHREDDED_KEY_REVOKED'),
+      error_code: apiRes.data.error_code,
+      error_detail: apiRes.data.error_detail,
+      decrypted_payload: apiRes.data.decrypted_payload,
+      correlation_id: apiRes.data.correlation_id || traceCtx.correlation_id,
+      traceparent: apiRes.data.traceparent || traceCtx.traceparent,
+      verified_at: apiRes.data.verified_at || new Date().toISOString()
     });
-    recordSpan(span);
   };
 
-  // Seat 3: DPO revokes per-tenant key
+  // Seat 3: DPO revokes per-tenant key (deletes KEK material)
   const handleRevokeKey = async () => {
     if (!tenantKey || tenantKey.status === 'REVOKED') return;
     const currentSid = sessionIdRef.current;
@@ -313,7 +357,8 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
       action: 'revoke_kek',
       tenantId: TENANT_ID,
       correlationId: traceCtx.correlation_id,
-      traceparent: traceCtx.traceparent
+      traceparent: traceCtx.traceparent,
+      tenantKeyState: tenantKey
     });
 
     if (sessionIdRef.current !== currentSid) return;
@@ -332,7 +377,6 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
         : 'Ready';
 
   const seatBadges = buildDataByokSeatBadges(erasureRequested, isKeyRevoked);
-  const actionGates = getDataByokActionGates({ isBusy, isKeyRevoked, erasureRequested });
 
   const seats: RoleSeatItem<DataByokSeatId>[] = [
     {
@@ -382,6 +426,10 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
               key_id: envelope.key_id,
               dek_algorithm: envelope.dek_algorithm,
               kek_algorithm: envelope.kek_algorithm,
+              iv_b64: envelope.iv_b64,
+              wrapped_dek_b64: envelope.wrapped_dek_b64,
+              ciphertext_b64: envelope.ciphertext_b64,
+              aad_b64: envelope.aad_b64,
               aad_text: envelope.aad_text
             }
           }
@@ -489,6 +537,17 @@ export function DataByokPage({ onBack }: DataByokPageProps) {
                 <Compass size={14} />
                 <span>Lab Tour</span>
               </button>
+              {onOpenLabFlow && (
+                <button
+                  type="button"
+                  onClick={onOpenLabFlow}
+                  className="btn btn-sm"
+                  style={{ fontSize: '13px' }}
+                >
+                  <LayoutGrid size={14} />
+                  <span>Lab Brief</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void handleReset()}

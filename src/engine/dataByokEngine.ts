@@ -270,6 +270,7 @@ export async function decryptEnvelopeWithWebCrypto(
   options?: {
     crossTenantId?: string;
     tamperCiphertext?: boolean;
+    tamperAad?: boolean;
   }
 ): Promise<DecryptVerificationResult> {
   const now = new Date().toISOString();
@@ -349,11 +350,16 @@ export async function decryptEnvelopeWithWebCrypto(
       ciphertextBytes[0] = ciphertextBytes[0] ^ 0xff;
     }
 
+    const aadBytes = fromBase64(envelope.aad_b64);
+    if (options?.tamperAad && aadBytes.length > 0) {
+      aadBytes[0] = aadBytes[0] ^ 0xff;
+    }
+
     const decryptedBuf = await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
         iv: toArrayBuffer(fromBase64(envelope.iv_b64)),
-        additionalData: toArrayBuffer(fromBase64(envelope.aad_b64))
+        additionalData: toArrayBuffer(aadBytes)
       },
       unwrappedDek,
       toArrayBuffer(ciphertextBytes)
@@ -487,10 +493,14 @@ export async function callDataByokApi<T = Record<string, unknown>>(options: {
   sessionId: string;
   action: DataByokApiAction;
   tenantId?: string;
+  decryptTenantId?: string;
   correlationId?: string;
   traceparent?: string;
   rawPayload?: Record<string, string>;
+  sanitizedPayload?: Record<string, string>;
+  dlpFindings?: DlpFinding[];
   envelope?: EncryptedEnvelopeRecord;
+  tenantKeyState?: TenantKeyState | null;
 }): Promise<DataByokApiCallResult<T>> {
   const path = '/api/data-byok/tokenize';
   const freshTrace = createTraceContext();
@@ -522,8 +532,11 @@ export async function callDataByokApi<T = Record<string, unknown>>(options: {
           action: options.action,
           sessionId: options.sessionId,
           tenant_id: tenantId,
+          decrypt_tenant_id: options.decryptTenantId,
           correlation_id: correlationId,
           raw_payload: options.rawPayload,
+          sanitized_payload: options.sanitizedPayload,
+          dlp_findings: options.dlpFindings,
           envelope: options.envelope
         })
       });
@@ -575,11 +588,94 @@ export async function callDataByokApi<T = Record<string, unknown>>(options: {
   let fbStatus = 200;
   let fbData: Record<string, unknown> = {};
 
-  if (options.action === 'revoke_shared_kek_trap') {
+  if (options.action === 'provision_kek') {
+    const kekState = await provisionTenantKek(tenantId, 1);
+    fbStatus = 200;
+    fbData = {
+      status: 'KEK_ACTIVE',
+      http_status: 200,
+      tenant_key: kekState,
+      storage: 'browser-fallback',
+      kv_ttl_seconds: 3600,
+      correlation_id: correlationId,
+      traceparent
+    };
+  } else if (options.action === 'encrypt') {
+    const keyState = options.tenantKeyState || (await provisionTenantKek(tenantId, 1));
+    if (keyState.status === 'REVOKED') {
+      fbStatus = 403;
+      fbData = {
+        status: 'CRYPTO_SHREDDED_KEY_REVOKED',
+        http_status: 403,
+        error_code: 'CRYPTO_SHREDDED_KEY_REVOKED',
+        message: `Tenant KEK ${keyState.key_id} has been revoked.`,
+        correlation_id: correlationId,
+        traceparent
+      };
+    } else {
+      const record = await encryptEnvelopeWithWebCrypto(
+        options.sanitizedPayload || {},
+        options.dlpFindings || [],
+        keyState,
+        correlationId,
+        traceparent
+      );
+      fbStatus = 200;
+      fbData = {
+        status: 'ENVELOPE_ENCRYPTED',
+        http_status: 200,
+        record_id: record.record_id,
+        tenant_id: record.tenant_id,
+        key_id: record.key_id,
+        tenant_key: keyState,
+        envelope: record,
+        storage: 'browser-fallback',
+        kv_ttl_seconds: 3600,
+        correlation_id: correlationId,
+        traceparent,
+        encrypted_at: record.encrypted_at
+      };
+    }
+  } else if (options.action === 'decrypt') {
+    if (!options.envelope || !options.tenantKeyState) {
+      fbStatus = 400;
+      fbData = {
+        ok: false,
+        status: 'MISSING_ENVELOPE',
+        http_status: 400,
+        error_code: 'MISSING_ENVELOPE',
+        correlation_id: correlationId,
+        traceparent
+      };
+    } else {
+      const res = await decryptEnvelopeWithWebCrypto(
+        options.envelope,
+        options.tenantKeyState,
+        correlationId,
+        traceparent,
+        options.decryptTenantId && options.decryptTenantId !== options.envelope.tenant_id
+          ? { crossTenantId: options.decryptTenantId }
+          : undefined
+      );
+      fbStatus = res.ok
+        ? 200
+        : res.status === 'CRYPTO_SHREDDED_KEY_REVOKED'
+          ? 410
+          : res.status === 'TENANT_KEY_MISMATCH'
+            ? 403
+            : 422;
+      fbData = { ...res, http_status: fbStatus };
+    }
+  } else if (options.action === 'revoke_shared_kek_trap') {
     const trap = evaluateSharedKeyBlastRadiusTrap(tenantId, correlationId, traceparent);
     fbStatus = 409;
     fbData = { ...trap };
   } else if (options.action === 'revoke_kek') {
+    if (options.tenantKeyState) {
+      revokeTenantKek(options.tenantKeyState);
+    } else {
+      tenantKekStore.delete(kekMapKey(tenantId, 1));
+    }
     fbStatus = 200;
     fbData = {
       status: 'KEK_REVOKED',
