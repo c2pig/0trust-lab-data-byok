@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildDataByokSeatBadges,
   getDataByokActionGates,
+  getDataByokLifecycleState,
   getEnvelopeStatusBadge,
   getTenantKekBadge
 } from '../src/engine/dataByokSelectors.ts';
@@ -48,5 +49,48 @@ describe('Lab 7 UI Selectors (src/engine/dataByokSelectors.ts)', () => {
     assert.deepEqual(getEnvelopeStatusBadge(true), { label: 'KEY REVOKED', tone: 'crimson' });
     assert.deepEqual(getTenantKekBadge(false), { label: 'ACTIVE', tone: 'emerald' });
     assert.deepEqual(getTenantKekBadge(true), { label: 'REVOKED', tone: 'crimson' });
+  });
+
+  it('derives Active -> Encrypted -> Revoked lifecycle stages and guidance', () => {
+    const active = getDataByokLifecycleState({
+      hasEnvelope: false,
+      erasureRequested: false,
+      isKeyRevoked: false
+    });
+    assert.equal(active.stage, 'active');
+    assert.deepEqual(
+      active.steps.map((s) => s.state),
+      ['current', 'upcoming', 'upcoming']
+    );
+
+    const encrypted = getDataByokLifecycleState({
+      hasEnvelope: true,
+      erasureRequested: false,
+      isKeyRevoked: false
+    });
+    assert.equal(encrypted.stage, 'encrypted');
+    assert.deepEqual(
+      encrypted.steps.map((s) => s.state),
+      ['completed', 'current', 'upcoming']
+    );
+
+    const erasurePending = getDataByokLifecycleState({
+      hasEnvelope: true,
+      erasureRequested: true,
+      isKeyRevoked: false
+    });
+    assert.equal(erasurePending.stage, 'encrypted');
+    assert.match(erasurePending.guidance, /Elena Rostova/);
+
+    const revoked = getDataByokLifecycleState({
+      hasEnvelope: true,
+      erasureRequested: true,
+      isKeyRevoked: true
+    });
+    assert.equal(revoked.stage, 'revoked');
+    assert.deepEqual(
+      revoked.steps.map((s) => s.state),
+      ['completed', 'completed', 'current']
+    );
   });
 });

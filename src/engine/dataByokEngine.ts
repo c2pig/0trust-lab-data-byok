@@ -509,16 +509,6 @@ export async function callDataByokApi<T = Record<string, unknown>>(options: {
   const tenantId = options.tenantId || 'tenant-apac-01';
   const start = performance.now();
 
-  if (typeof (globalThis as { window?: unknown }).window !== 'undefined' && byokEdgeApiAvailable === null) {
-    try {
-      const probe = await fetch('/api/state', { method: 'GET' });
-      const probeCt = probe.headers.get('Content-Type') || '';
-      byokEdgeApiAvailable = probeCt.includes('application/json');
-    } catch {
-      byokEdgeApiAvailable = false;
-    }
-  }
-
   if (!(typeof (globalThis as { window?: unknown }).window !== 'undefined' && byokEdgeApiAvailable === false)) {
     try {
       const res = await fetch(path, {

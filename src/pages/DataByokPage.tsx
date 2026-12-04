@@ -20,7 +20,8 @@ import {
   revokeTenantKek
 } from '../engine/dataByokEngine';
 import {
-  buildDataByokSeatBadges
+  buildDataByokSeatBadges,
+  getDataByokLifecycleState
 } from '../engine/dataByokSelectors';
 import { RoleSeatItem, RoleSwitcherBar } from '../components/RoleSwitcherBar';
 import {
@@ -377,6 +378,11 @@ export function DataByokPage({ onBack, onOpenLabFlow }: DataByokPageProps) {
         : 'Ready';
 
   const seatBadges = buildDataByokSeatBadges(erasureRequested, isKeyRevoked);
+  const lifecycle = getDataByokLifecycleState({
+    hasEnvelope: Boolean(envelope),
+    erasureRequested,
+    isKeyRevoked
+  });
 
   const seats: RoleSeatItem<DataByokSeatId>[] = [
     {
@@ -475,45 +481,27 @@ export function DataByokPage({ onBack, onOpenLabFlow }: DataByokPageProps) {
           borderBottom: '1px solid var(--border-subtle)'
         }}
       >
-        <div
-          style={{
-            maxWidth: '1280px',
-            margin: '0 auto',
-            padding: '0 16px',
-            height: '56px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+        <div className="lab-topbar-inner">
+          <div className="lab-topbar-left">
             <button
               type="button"
               onClick={onBack}
               className="btn btn-sm"
-              style={{ padding: '5px 9px' }}
+              style={{ padding: '5px 9px', flexShrink: 0 }}
               title="All Labs"
             >
               <ArrowLeft size={13} />
               <span>All Labs</span>
             </button>
-            <span
-              style={{
-                fontSize: '14px',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                whiteSpace: 'nowrap'
-              }}
-            >
+            <span className="lab-topbar-title">
               Data Masking &amp; BYOK Crypto-Shredding
             </span>
-            <span className="badge" style={{ whiteSpace: 'nowrap', fontSize: '12px' }}>
+            <span className="badge" style={{ whiteSpace: 'nowrap', fontSize: '12px', flexShrink: 0 }}>
               {globalStatusLabel}
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <div className="lab-topbar-right">
             <RoleSwitcherBar
               seats={seats}
               activeSeatId={activeSeat}
@@ -563,8 +551,37 @@ export function DataByokPage({ onBack, onOpenLabFlow }: DataByokPageProps) {
       </header>
 
       {/* 2. Center Role Workspace */}
-      <main id="tour-workspace" style={{ flex: 1, padding: '16px' }}>
+      <main id="tour-workspace" className="lab-main-workspace">
         <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Lifecycle State Machine Stepper */}
+          <nav className="lifecycle-stepper" aria-label="Key and data lifecycle state">
+            <div className="lifecycle-steps-track">
+              {lifecycle.steps.map((step, idx) => {
+                const isRevokedCurrent = step.id === 'revoked' && step.state === 'current';
+                const stepClass = isRevokedCurrent
+                  ? 'lifecycle-step lifecycle-step--revoked'
+                  : step.state === 'completed'
+                    ? 'lifecycle-step lifecycle-step--completed'
+                    : step.state === 'current'
+                      ? 'lifecycle-step lifecycle-step--current'
+                      : 'lifecycle-step';
+                return (
+                  <React.Fragment key={step.id}>
+                    {idx > 0 && (
+                      <span aria-hidden="true" style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
+                        →
+                      </span>
+                    )}
+                    <span className={stepClass} aria-current={step.state === 'current' ? 'step' : undefined}>
+                      <span>{idx + 1}.</span>
+                      <span>{step.label}</span>
+                    </span>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+            <p className="lifecycle-guidance">{lifecycle.guidance}</p>
+          </nav>
           {/* ==================== SEAT 1: MEI-LING TAN — PRIVACY & KYC PORTAL ==================== */}
           {activeSeat === 'customer-kyc' && (
             <section
