@@ -463,11 +463,8 @@ export function LabLeaseGuard({
     return (
       <>
         <div
+          className="lab-lease-pill"
           style={{
-            position: 'fixed',
-            bottom: '56px',
-            right: '16px',
-            zIndex: 55,
             display: 'inline-flex',
             alignItems: 'center',
             gap: '10px',
