@@ -92,7 +92,10 @@ export interface DecryptVerificationResult {
 export type DataByokSeatId = 'customer-kyc' | 'ai-analyst' | 'dpo-kms';
 
 export type DataByokApiAction =
+  | 'provision_kek'
   | 'tokenize'
+  | 'encrypt'
+  | 'decrypt'
   | 'store_envelope'
   | 'revoke_kek'
   | 'revoke_shared_kek_trap';

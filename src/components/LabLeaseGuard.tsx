@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Clock, Lock, LogOut, ShieldCheck } from 'lucide-react';
+import { Clock, LayoutGrid, Lock, LogOut, ShieldCheck } from 'lucide-react';
 
 export const DEFAULT_TURNSTILE_SITE_KEY = '0x4AAAAAAGVF1oWC5CsFWn-J';
 const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -50,6 +50,7 @@ export interface LabLeaseGuardProps {
   labTitle: string;
   siteKey?: string;
   onLeaseEnded?: () => void;
+  onOpenLabFlow?: () => void;
   children: React.ReactNode;
 }
 
@@ -97,6 +98,7 @@ export function LabLeaseGuard({
   labTitle,
   siteKey = DEFAULT_TURNSTILE_SITE_KEY,
   onLeaseEnded,
+  onOpenLabFlow,
   children
 }: LabLeaseGuardProps): React.ReactElement {
   const [status, setStatus] = useState<LeaseStatusPayload | null>(null);
@@ -616,6 +618,31 @@ export function LabLeaseGuard({
               {submitting ? 'Starting Lab Session…' : 'Start 3-Minute Lab Session'}
             </button>
           </>
+        )}
+
+        {onOpenLabFlow && (
+          <div
+            style={{
+              paddingTop: '12px',
+              borderTop: '1px solid var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              fontSize: '12.5px',
+              color: 'var(--text-secondary)'
+            }}
+          >
+            <span>New to this lab?</span>
+            <button
+              type="button"
+              onClick={onOpenLabFlow}
+              className="btn btn-sm"
+            >
+              <LayoutGrid size={13} />
+              <span>Lab Brief</span>
+            </button>
+          </div>
         )}
       </div>
     </div>

@@ -96,6 +96,36 @@ describe('Lab 7 Engine (src/engine/dataByokEngine.ts)', () => {
     assert.equal(decrypted.ok, true);
     assert.deepEqual(decrypted.decrypted_payload, payload);
 
+    const tamperedCt = await decryptEnvelopeWithWebCrypto(
+      envelope,
+      kekState,
+      CORR_ID,
+      TRACEPARENT,
+      { tamperCiphertext: true }
+    );
+    assert.equal(tamperedCt.ok, false);
+    assert.equal(tamperedCt.status, 'INTEGRITY_CHECK_FAILED');
+
+    const tamperedAad = await decryptEnvelopeWithWebCrypto(
+      envelope,
+      kekState,
+      CORR_ID,
+      TRACEPARENT,
+      { tamperAad: true }
+    );
+    assert.equal(tamperedAad.ok, false);
+    assert.equal(tamperedAad.status, 'INTEGRITY_CHECK_FAILED');
+
+    const crossTenant = await decryptEnvelopeWithWebCrypto(
+      envelope,
+      kekState,
+      CORR_ID,
+      TRACEPARENT,
+      { crossTenantId: 'tenant-emea-99' }
+    );
+    assert.equal(crossTenant.ok, false);
+    assert.equal(crossTenant.status, 'TENANT_KEY_MISMATCH');
+
     const revokedState = revokeTenantKek(kekState);
     assert.equal(revokedState.status, 'REVOKED');
     const failed = await decryptEnvelopeWithWebCrypto(
@@ -105,6 +135,7 @@ describe('Lab 7 Engine (src/engine/dataByokEngine.ts)', () => {
       TRACEPARENT
     );
     assert.equal(failed.ok, false);
+    assert.equal(failed.status, 'CRYPTO_SHREDDED_KEY_REVOKED');
     assert.equal(failed.decrypted_payload, undefined);
   });
 
