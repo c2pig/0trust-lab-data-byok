@@ -134,3 +134,5 @@ flowchart TB
   - `getDataByokLifecycleState()` drives a persistent `Active` → `Encrypted` → `Revoked` lifecycle stepper bar across all three personas with contextual next-step guidance.
   - Responsive `.lab-topbar-inner`, `.lab-main-workspace` bottom clearance (`88px`), and `.lab-lease-pill` mobile offset (`bottom: 108px` below `900px`) prevent header wrapping collisions and X-Ray telemetry overlap.
   - Removed the unused `GET /api/state` preflight probe in `callDataByokApi()` (`src/engine/dataByokEngine.ts`), relying directly on `POST /api/data-byok/tokenize` content-type detection for Edge/Cloud Run vs. local WebCrypto fallback.
+
+<!-- lab-shell sync: RoleSwitcherBar personalization (Phase 3) -->
