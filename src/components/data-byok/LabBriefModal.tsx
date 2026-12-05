@@ -4,12 +4,42 @@ import { LayoutGrid, X } from 'lucide-react';
 export interface LabBriefModalProps {
   open: boolean;
   onClose: () => void;
+  userName?: string | null;
 }
 
 type BriefTab = 'scenarios' | 'objective' | 'architecture';
 
-export function LabBriefModal({ open, onClose }: LabBriefModalProps): React.ReactElement | null {
+function useCampusUserName(open: boolean, propUserName?: string | null): string | null {
+  const [fetchedName, setFetchedName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || propUserName !== undefined) return;
+    let cancelled = false;
+    fetch('/api/campus/me', { credentials: 'include', cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { authenticated?: boolean; name?: string | null };
+      })
+      .then((data) => {
+        if (!cancelled && data?.authenticated && typeof data.name === 'string' && data.name.trim()) {
+          setFetchedName(data.name.trim());
+        }
+      })
+      .catch(() => {
+        // Ignore when running locally or unauthenticated
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, propUserName]);
+
+  return propUserName !== undefined ? propUserName : fetchedName;
+}
+
+export function LabBriefModal({ open, onClose, userName }: LabBriefModalProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<BriefTab>('scenarios');
+  const resolvedUserName = useCampusUserName(open, userName);
+  const defenderName = resolvedUserName || 'You';
 
   useEffect(() => {
     if (!open) return;
@@ -221,7 +251,7 @@ export function LabBriefModal({ open, onClose }: LabBriefModalProps): React.Reac
                 {/* Role 3: DPO */}
                 <rect x="604" y="24" width="252" height="290" rx="10" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />
                 <rect x="604" y="24" width="252" height="36" rx="10" fill="#7c3aed" />
-                <text x="618" y="47" fill="#ffffff" fontSize="12.5" fontWeight="700" fontFamily="sans-serif">3. Elena Rostova · DPO</text>
+                <text x="618" y="47" fill="#ffffff" fontSize="12.5" fontWeight="700" fontFamily="sans-serif">3. {defenderName} · DPO</text>
                 <text x="618" y="82" fill="#0f172a" fontSize="11.5" fontWeight="700" fontFamily="sans-serif">BYOK Key Management Console</text>
                 <text x="618" y="102" fill="#475569" fontSize="10.5" fontFamily="sans-serif">• Receives Mei-Ling’s erasure alert</text>
                 <text x="618" y="120" fill="#475569" fontSize="10.5" fontFamily="sans-serif">• Isolates keys per tenant (0 blast radius)</text>
@@ -241,7 +271,7 @@ export function LabBriefModal({ open, onClose }: LabBriefModalProps): React.Reac
                 <line x1="604" y1="264" x2="568" y2="264" stroke="#dc2626" strokeWidth="2" markerEnd="url(#lab7-arrow-crimson)" />
               </svg>
               <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: 0 }}>
-                <strong>Flow:</strong> Encrypt Mei-Ling’s KYC profile with a real per-session `AES-KW` + `AES-GCM` envelope, verify Devon’s authorized read succeeds (`200`), then have Elena shred `tenant-apac-01`’s KEK and re-run Devon’s read to prove `410 CRYPTO_SHREDDED_KEY_REVOKED`.
+                <strong>Flow:</strong> Encrypt Mei-Ling’s KYC profile with a real per-session `AES-KW` + `AES-GCM` envelope, verify Devon’s authorized read succeeds (`200`), then have {resolvedUserName || 'you'} shred `tenant-apac-01`’s KEK and re-run Devon’s read to prove `410 CRYPTO_SHREDDED_KEY_REVOKED`.
               </p>
             </div>
           )}
