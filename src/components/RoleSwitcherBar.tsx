@@ -18,6 +18,7 @@ export interface RoleSeatItem<TId extends string = string> {
   avatarColor?: string;
   badge?: RoleSeatBadge | null;
   disabled?: boolean;
+  isAssignedSecurityRole?: boolean;
 }
 
 export interface RoleSwitcherBarProps<TId extends string = string> {
@@ -26,6 +27,7 @@ export interface RoleSwitcherBarProps<TId extends string = string> {
   onSelectSeat: (seatId: TId) => void;
   ariaLabel?: string;
   variant?: 'bar' | 'dropdown';
+  currentUserName?: string | null;
 }
 
 export const DEFAULT_SEAT_PALETTE = [
@@ -53,15 +55,35 @@ function resolveSeatAvatarColor<TId extends string>(
   return seat.avatarColor ?? DEFAULT_SEAT_PALETTE[index % DEFAULT_SEAT_PALETTE.length];
 }
 
+function resolveSeatDisplay<TId extends string>(
+  seat: RoleSeatItem<TId>,
+  trimmedUserName: string
+): { name: string; roleLabel: string; initials: string } {
+  if (trimmedUserName && seat.isAssignedSecurityRole === true) {
+    return {
+      name: trimmedUserName,
+      roleLabel: `${seat.roleLabel} (You)`,
+      initials: deriveInitials(trimmedUserName)
+    };
+  }
+  return {
+    name: seat.name,
+    roleLabel: seat.roleLabel,
+    initials: seat.avatarInitials || deriveInitials(seat.name)
+  };
+}
+
 export function RoleSwitcherBar<TId extends string = string>({
   seats,
   activeSeatId,
   onSelectSeat,
   ariaLabel = 'Workspace role switcher',
-  variant = 'bar'
+  variant = 'bar',
+  currentUserName
 }: RoleSwitcherBarProps<TId>): React.ReactElement {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const trimmedUserName = typeof currentUserName === 'string' ? currentUserName.trim() : '';
 
   useEffect(() => {
     if (variant !== 'dropdown') return;
@@ -93,7 +115,7 @@ export function RoleSwitcherBar<TId extends string = string>({
     const hasOtherNotification = seats.some(
       (s) => s.id !== activeSeatId && Boolean(s.badge?.pulse)
     );
-    const activeInitials = activeSeat.avatarInitials || deriveInitials(activeSeat.name);
+    const activeDisplay = resolveSeatDisplay(activeSeat, trimmedUserName);
     const activeBg = resolveSeatAvatarColor(activeSeat, activeIndex);
 
     return (
@@ -139,10 +161,10 @@ export function RoleSwitcherBar<TId extends string = string>({
               flexShrink: 0
             }}
           >
-            {activeInitials}
+            {activeDisplay.initials}
           </span>
           <span>
-            {activeSeat.name} · {activeSeat.roleLabel}
+            {activeDisplay.name} · {activeDisplay.roleLabel}
           </span>
           {hasOtherNotification && (
             <span
@@ -178,7 +200,7 @@ export function RoleSwitcherBar<TId extends string = string>({
           >
             {seats.map((seat, index) => {
               const isActive = seat.id === activeSeatId;
-              const initials = seat.avatarInitials || deriveInitials(seat.name);
+              const display = resolveSeatDisplay(seat, trimmedUserName);
               const bg = resolveSeatAvatarColor(seat, index);
 
               return (
@@ -224,7 +246,7 @@ export function RoleSwitcherBar<TId extends string = string>({
                         flexShrink: 0
                       }}
                     >
-                      {initials}
+                      {display.initials}
                     </span>
                     <span style={{ minWidth: 0 }}>
                       <span
@@ -235,7 +257,7 @@ export function RoleSwitcherBar<TId extends string = string>({
                           color: 'var(--text-primary)'
                         }}
                       >
-                        {seat.name}
+                        {display.name}
                       </span>
                       <span
                         style={{
@@ -244,7 +266,7 @@ export function RoleSwitcherBar<TId extends string = string>({
                           color: 'var(--text-secondary)'
                         }}
                       >
-                        {seat.roleLabel}
+                        {display.roleLabel}
                       </span>
                     </span>
                   </span>
@@ -276,7 +298,7 @@ export function RoleSwitcherBar<TId extends string = string>({
     <div role="group" aria-label={ariaLabel} className={layoutClass}>
       {seats.map((seat) => {
         const isActive = seat.id === activeSeatId;
-        const initials = seat.avatarInitials || deriveInitials(seat.name);
+        const display = resolveSeatDisplay(seat, trimmedUserName);
         const badgeToneClass = seat.badge
           ? `role-seat-badge role-seat-badge--${seat.badge.tone}${
               seat.badge.pulse ? ' role-seat-badge--pulse' : ''
@@ -295,11 +317,11 @@ export function RoleSwitcherBar<TId extends string = string>({
             <div className="role-seat-top">
               <div className="role-seat-identity">
                 <span className="role-seat-avatar" aria-hidden="true">
-                  {initials}
+                  {display.initials}
                 </span>
                 <div className="role-seat-text">
-                  <span className="role-seat-name">{seat.name}</span>
-                  <span className="role-seat-role">{seat.roleLabel}</span>
+                  <span className="role-seat-name">{display.name}</span>
+                  <span className="role-seat-role">{display.roleLabel}</span>
                 </div>
               </div>
               {seat.badge && (
