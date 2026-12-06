@@ -10,3 +10,4 @@ src/*
 tests
 *.md
 .env*
+.npmrc

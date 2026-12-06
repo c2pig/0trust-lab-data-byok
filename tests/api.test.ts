@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequestPost } from '../functions/api/data-byok/tokenize.ts';
-import { MemoryKvAdapter } from '../server/kvAdapter.ts';
+import { onRequestPost } from '../server/routes/tokenize.ts';
+import { MemoryKvAdapter } from '@c2pig/lab-runtime';
 
 function makeRequest(body: unknown, sessionId = 'api-test-session'): Request {
   return new Request('https://lab.0trust.dev/api/data-byok/tokenize', {
@@ -14,7 +14,7 @@ function makeRequest(body: unknown, sessionId = 'api-test-session'): Request {
   });
 }
 
-describe('Lab 7 API (functions/api/data-byok/tokenize.ts) with MemoryKvAdapter', () => {
+describe('Lab 7 API (server/routes/tokenize.ts) with MemoryKvAdapter', () => {
   it('tokenizes PII fields and masks sensitive values without returning raw PII', async () => {
     const kv = new MemoryKvAdapter({ labSlug: 'data-byok' });
     const res = await onRequestPost({

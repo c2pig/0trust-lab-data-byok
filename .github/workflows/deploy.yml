@@ -5,115 +5,29 @@ on:
     branches:
       - main
   workflow_dispatch:
-  repository_dispatch:
-    types:
-      - infra-contract-updated
 
 permissions:
   contents: read
   deployments: write
   id-token: write
+  packages: read
 
 concurrency:
   group: "deploy-0trust-lab-data-byok"
   cancel-in-progress: true
 
-env:
-  LAB_SLUG: data-byok
-  GCP_REGION: us-central1
-  CLOUD_RUN_SERVICE: zerotrust-lab-data-byok
-
 jobs:
-  test-and-build:
-    name: Typecheck, Test & Build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout 0trust-lab-data-byok
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck, Test & Build Production Bundle
-        run: |
-          npm run typecheck
-          npm test
-          npm run build
-
-  deploy-pages:
-    name: Deploy Static SPA to Cloudflare Pages
-    needs: test-and-build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      deployments: write
-    steps:
-      - name: Checkout 0trust-lab-data-byok
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck, Test & Build Production Bundle
-        run: |
-          npm test
-          npm run build
-
-      - name: Remove functions/ so Cloudflare Pages uploads static dist/ only
-        run: rm -rf functions
-
-      - name: Deploy Static dist/ to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=0trust-lab-data-byok --branch=main
-
-  deploy-cloudrun:
-    name: Build & Deploy API to GCP Cloud Run
-    needs: test-and-build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Checkout 0trust-lab-data-byok
-        uses: actions/checkout@v4
-
-      - name: Authenticate to Google Cloud (WIF OIDC)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
-          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
-
-      - name: Setup gcloud CLI
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker "${{ env.GCP_REGION }}-docker.pkg.dev" --quiet
-
-      - name: Build and Push Cloud Run Container Image
-        env:
-          IMAGE: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/zerotrust-labs/${{ env.LAB_SLUG }}:${{ github.sha }}
-        run: |
-          docker build -t "$IMAGE" .
-          docker push "$IMAGE"
-
-      - name: Deploy to GCP Cloud Run
-        uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ env.CLOUD_RUN_SERVICE }}
-          region: ${{ env.GCP_REGION }}
-          image: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/zerotrust-labs/${{ env.LAB_SLUG }}:${{ github.sha }}
+  deploy:
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-deploy.yml@main
+    with:
+      lab_slug: data-byok
+      pages_project_name: 0trust-lab-data-byok
+      cloud_run_service: zerotrust-lab-data-byok
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GCP_WIF_PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+      GCP_DEPLOYER_SA: ${{ secrets.GCP_DEPLOYER_SA }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+      HUB_DISPATCH_TOKEN: ${{ secrets.HUB_DISPATCH_TOKEN }}

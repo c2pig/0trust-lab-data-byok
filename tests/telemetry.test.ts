@@ -3,10 +3,10 @@ import { describe, it } from 'node:test';
 import {
   buildOtlpLogPayload,
   buildOtlpTracePayload,
+  onRequest,
   redactSensitiveStrings,
   sanitizeErrorMessage
-} from '../functions/api/_telemetry';
-import { onRequest } from '../functions/api/_middleware';
+} from '@c2pig/lab-runtime';
 
 const SAMPLE_JWT =
   'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "concurrently -k -n web,api \"npm run dev:web\" \"npm run dev:api\"",
     "dev:web": "vite --host 0.0.0.0 --port 5176",
-    "dev:api": "ENVIRONMENT=development tsx watch server/index.ts",
+    "dev:api": "API_PORT=6176 ENVIRONMENT=development tsx watch server/index.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "build": "npm run typecheck && vite build && npm run build:server",
     "build:server": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=dist-server/index.mjs",
@@ -15,10 +15,10 @@
     "preview": "vite preview --host 0.0.0.0 --port 4176"
   },
   "dependencies": {
-    "@google-cloud/firestore": "^9.4.1",
-    "@hono/node-server": "^2.1.11",
+    "@c2pig/lab-contracts": "^0.1.0",
+    "@c2pig/lab-runtime": "^0.1.0",
+    "@c2pig/lab-shell": "^0.1.0",
     "driver.js": "^1.14.0",
-    "hono": "^4.13.21",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
