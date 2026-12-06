@@ -45,14 +45,18 @@ jobs:
           export LAB_ID="${{ steps.changes.outputs.lab_id }}"
           export CHANGED_FILES="${{ steps.changes.outputs.files }}"
           PAYLOAD=$(node -e '
+            const fs = require("fs");
+            const manifestB64 = fs.readFileSync("lab.manifest.json").toString("base64");
             console.log(JSON.stringify({
               event_type: "lab_contract_updated",
               client_payload: {
+                lab: process.env.LAB_ID,
+                lab_id: process.env.LAB_ID,
                 repo: process.env.GITHUB_REPOSITORY,
                 sha: process.env.GITHUB_SHA,
                 ref: process.env.GITHUB_REF,
-                lab_id: process.env.LAB_ID,
-                changed_files: process.env.CHANGED_FILES
+                changed_files: process.env.CHANGED_FILES,
+                manifest_b64: manifestB64
               }
             }));
           ')
