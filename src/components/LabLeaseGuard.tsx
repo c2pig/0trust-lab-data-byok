@@ -11,6 +11,7 @@ interface TurnstileApi {
       sitekey: string;
       action?: string;
       theme?: 'light' | 'dark' | 'auto';
+      size?: 'normal' | 'compact' | 'flexible';
       callback?: (token: string) => void;
       'expired-callback'?: () => void;
       'error-callback'?: () => void;
@@ -110,6 +111,7 @@ export function LabLeaseGuard({
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [expiredNotice, setExpiredNotice] = useState<boolean>(false);
 
   const widgetContainerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -226,6 +228,7 @@ export function LabLeaseGuard({
         sitekey: resolvedSiteKey,
         action: `lease_${labSlug.replace(/-/g, '_')}`,
         theme: 'light',
+        size: 'flexible',
         callback: (token: string) => {
           setTurnstileToken(token);
           setErrorMsg(null);
@@ -279,6 +282,7 @@ export function LabLeaseGuard({
               ? data.retryAfterSec
               : 0;
         captureCountdown(serverRemaining);
+        setExpiredNotice(false);
         setStatus({ ...data, enabled: true, state: 'active', isOwner: true });
       } else {
         setErrorMsg(data.message || 'Unable to start lab session. Please try again.');
@@ -306,10 +310,16 @@ export function LabLeaseGuard({
     }
 
     if (prevState === 'active' && nextState !== null) {
+      if (typeof document !== 'undefined') {
+        document.querySelectorAll('.driver-overlay, .driver-popover').forEach((el) => el.remove());
+        document.body.classList.remove('driver-active');
+      }
+      setTurnstileToken(null);
       if (releasedManuallyRef.current) {
         releasedManuallyRef.current = false;
         return;
       }
+      setExpiredNotice(true);
       onLeaseEndedRef.current?.();
     }
   }, [status?.state]);
@@ -465,6 +475,10 @@ export function LabLeaseGuard({
         <div
           className="lab-lease-pill"
           style={{
+            position: 'fixed',
+            bottom: '56px',
+            right: '16px',
+            zIndex: 55,
             display: 'inline-flex',
             alignItems: 'center',
             gap: '10px',
@@ -548,7 +562,8 @@ export function LabLeaseGuard({
                   : 'var(--accent-primary)',
               display: 'inline-flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
+              flexShrink: 0
             }}
           >
             {status.state === 'occupied' ? <Lock size={18} /> : <ShieldCheck size={18} />}
@@ -556,7 +571,7 @@ export function LabLeaseGuard({
           <div>
             <h1 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>{labTitle}</h1>
             <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-              Dedicated 3-Minute Live Security Bench
+              Dedicated 5-Minute Live Security Bench
             </div>
           </div>
         </div>
@@ -583,11 +598,27 @@ export function LabLeaseGuard({
           </div>
         ) : (
           <>
+            {expiredNotice && (
+              <div
+                role="status"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--accent-amber-dim)',
+                  border: '1px solid var(--accent-amber-border)',
+                  color: 'var(--accent-amber-ink)',
+                  fontSize: '13px'
+                }}
+              >
+                Your previous lab session expired. Complete the check below to start a new 5-minute session.
+              </div>
+            )}
+
             <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: 0 }}>
-              Complete the Cloudflare Turnstile check to claim exclusive access to this lab for 3 minutes.
+              Complete the Cloudflare Turnstile check to claim exclusive access to this lab for 5 minutes.
             </p>
 
-            <div ref={widgetContainerRef} />
+            <div ref={widgetContainerRef} style={{ width: '100%', minHeight: '65px' }} />
 
             {errorMsg && (
               <div
@@ -612,7 +643,7 @@ export function LabLeaseGuard({
               onClick={() => void handleAcquire()}
               style={{ width: '100%', justifyContent: 'center', padding: '10px 16px', fontSize: '14px' }}
             >
-              {submitting ? 'Starting Lab Session…' : 'Start 3-Minute Lab Session'}
+              {submitting ? 'Starting Lab Session…' : 'Start 5-Minute Lab Session'}
             </button>
           </>
         )}

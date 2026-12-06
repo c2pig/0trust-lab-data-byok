@@ -443,10 +443,13 @@ export const XRayTelemetryDrawer: React.FC<XRayTelemetryDrawerProps> = ({
                   {sortedSpans.map((span) => {
                     const isSelected = activeSpan?.id === span.id;
                     const barWidthPct = Math.min(100, Math.max(8, span.latency_ms * 2));
+                    const opaEngine = span.response_summary?.opa_engine;
                     const originLabel =
-                      span.execution_origin === 'cloudflare-edge'
-                        ? 'Edge Worker'
-                        : 'Browser WebCrypto';
+                      opaEngine === 'live-opa'
+                        ? 'Live OPA WASM (Edge)'
+                        : span.execution_origin === 'cloudflare-edge'
+                          ? 'Edge Worker'
+                          : 'Browser WebCrypto';
 
                     return (
                       <button

@@ -1,0 +1,116 @@
+:root {
+  /* Surfaces & Borders (Light-First) */
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Text */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Dark Code & Telemetry Surface */
+  --bg-code: #0f172a;
+  --bg-code-elevated: #1e293b;
+  --border-code: #334155;
+  --text-code: #e2e8f0;
+  --text-code-muted: #94a3b8;
+  --code-cyan: #38bdf8;
+  --code-amber: #fcd34d;
+  --code-amber-bg: #78350f;
+  --code-emerald: #a7f3d0;
+
+  /* Semantic Status: Primary / Info */
+  --accent-primary: #2563eb;
+  --accent-primary-dim: #eff6ff;
+  --accent-primary-border: #bfdbfe;
+  --accent-primary-ink: #1e40af;
+
+  /* Semantic Status: Allowed / Healthy */
+  --accent-emerald: #059669;
+  --accent-emerald-dim: #ecfdf5;
+  --accent-emerald-border: #a7f3d0;
+  --accent-emerald-ink: #065f46;
+
+  /* Semantic Status: Warn / Pending HITL */
+  --accent-amber: #d97706;
+  --accent-amber-dim: #fef3c7;
+  --accent-amber-border: #fde68a;
+  --accent-amber-ink: #92400e;
+
+  /* Semantic Status: Blocked / Critical */
+  --accent-crimson: #dc2626;
+  --accent-crimson-dim: #fef2f2;
+  --accent-crimson-border: #fecaca;
+  --accent-crimson-ink: #991b1b;
+
+  /* Semantic Status: Neutral / Inactive */
+  --accent-neutral: #64748b;
+  --accent-neutral-dim: #f1f5f9;
+  --accent-neutral-border: #cbd5e1;
+  --accent-neutral-ink: #334155;
+
+  /* Seat Avatar Palette */
+  --seat-blue: #2563eb;
+  --seat-emerald: #059669;
+  --seat-violet: #7c3aed;
+  --seat-amber: #d97706;
+  --seat-sky: #0284c7;
+
+  /* Elevation & Shadows */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.14);
+
+  /* Typography (+10% scaled baseline: 14px -> 15.5px) */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-2xs: 11.5px;
+  --text-xs: 12.5px;
+  --text-sm: 13.5px;
+  --text-base: 15.5px;
+  --text-md: 16.5px;
+  --text-lg: 17.5px;
+  --text-xl: 22px;
+  --text-2xl: 28.5px;
+  --text-3xl: 37.5px;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.65;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.04em;
+
+  /* Spacing Scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* Z-Index Layers */
+  --z-navbar: 50;
+  --z-drawer: 60;
+  --z-slideover: 70;
+  --z-modal: 100;
+}
