@@ -5,13 +5,14 @@ import {
   postOtlpPayload,
   redactAuthHeader,
   redactJwtSignatures,
+  sanitizeErrorMessage,
   sanitizeSessionId,
   type OtlpEnv
 } from './_telemetry.ts';
 
 export type EdgeMiddlewareEnv = OtlpEnv;
 
-export { redactJwtSignatures };
+export { redactJwtSignatures, sanitizeErrorMessage };
 
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 const SCOPE_NAME = 'functions/api/_middleware.ts';
@@ -52,6 +53,7 @@ function scheduleOtlpExport(
   }
 
   const serviceName = resolveServiceName(context.env);
+  const sanitizedError = errorMessage ? sanitizeErrorMessage(errorMessage) : undefined;
   const tracePayload = buildOtlpTracePayload({
     serviceName,
     environment: context.env.ENVIRONMENT,
@@ -68,7 +70,7 @@ function scheduleOtlpExport(
     redactionApplied: telemetry.redaction_applied,
     startUnixNano,
     endUnixNano,
-    errorMessage
+    errorMessage: sanitizedError
   });
 
   const logPayload = buildOtlpLogPayload({
@@ -85,7 +87,7 @@ function scheduleOtlpExport(
     sessionId: telemetry.session_id,
     redactionApplied: telemetry.redaction_applied,
     endUnixNano,
-    errorMessage
+    errorMessage: sanitizedError
   });
 
   context.waitUntil(
@@ -121,7 +123,8 @@ export async function onRequest(context: {
   } catch (err) {
     const latencyMs = Math.max(1, Math.round(performance.now() - startPerf));
     const endMs = Date.now();
-    const errorMessage = err instanceof Error ? err.message : String(err);
+    const errorMessage = sanitizeErrorMessage(err);
+    console.error('[api/_middleware] Unhandled edge error:', errorMessage);
 
     const errorTelemetry: TelemetrySpanMetadata = {
       traceparent: traceInfo.traceparent,
