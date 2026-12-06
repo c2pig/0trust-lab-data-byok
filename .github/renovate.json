@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "packageRules": [
+    {
+      "groupName": "@c2pig shared packages",
+      "matchPackagePatterns": ["^@c2pig/"],
+      "automerge": false
+    },
+    {
+      "groupName": "managed-infrastructure Terraform modules",
+      "matchManagers": ["terraform"],
+      "matchPackagePatterns": ["c2pig/managed-infrastructure"],
+      "automerge": false
+    }
+  ]
+}

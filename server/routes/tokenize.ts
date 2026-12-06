@@ -19,7 +19,7 @@ import {
   type EncryptedEnvelopeRecord,
   type SharedKeyTrapResult,
   type TenantKeyState
-} from '../../../src/contracts/dataByokContract';
+} from '../../src/contracts/dataByokContract';
 
 export interface DataByokEnv {
   STATE_KV?: KVNamespace;

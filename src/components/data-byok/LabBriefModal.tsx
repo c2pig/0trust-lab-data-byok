@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { LayoutGrid, X } from 'lucide-react';
+import { useVerifiedUser } from '@c2pig/lab-shell';
 
 export interface LabBriefModalProps {
   open: boolean;
@@ -9,36 +10,13 @@ export interface LabBriefModalProps {
 
 type BriefTab = 'scenarios' | 'objective' | 'architecture';
 
-function useCampusUserName(open: boolean, propUserName?: string | null): string | null {
-  const [fetchedName, setFetchedName] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open || propUserName !== undefined) return;
-    let cancelled = false;
-    fetch('/api/campus/me', { credentials: 'include', cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json()) as { authenticated?: boolean; name?: string | null };
-      })
-      .then((data) => {
-        if (!cancelled && data?.authenticated && typeof data.name === 'string' && data.name.trim()) {
-          setFetchedName(data.name.trim());
-        }
-      })
-      .catch(() => {
-        // Ignore when running locally or unauthenticated
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, propUserName]);
-
-  return propUserName !== undefined ? propUserName : fetchedName;
-}
-
 export function LabBriefModal({ open, onClose, userName }: LabBriefModalProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<BriefTab>('scenarios');
-  const resolvedUserName = useCampusUserName(open, userName);
+  const { name: resolvedUserName } = useVerifiedUser({
+    enabled: open && userName === undefined,
+    initialName: userName,
+    fallbackEndpoint: null
+  });
   const defenderName = resolvedUserName || 'You';
 
   useEffect(() => {

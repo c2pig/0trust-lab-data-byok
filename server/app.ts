@@ -1,19 +1,22 @@
-import type { Hono } from 'hono';
+import {
+  createBaseLabApp,
+  verifyRouterSecret,
+  type BaseCloudRunEnv,
+  type StateStore
+} from '@c2pig/lab-runtime';
 import {
   onRequestPost as tokenizePost,
   type DataByokEnv
-} from '../functions/api/data-byok/tokenize';
-import type { KVNamespace } from './kvAdapter';
-import { createBaseLabApp, type BaseCloudRunEnv } from './runtime';
+} from './routes/tokenize';
 
-export { verifyRouterSecret } from './runtime';
+export { verifyRouterSecret };
 
 export interface CloudRunEnv extends DataByokEnv, BaseCloudRunEnv {}
 
 export function createCloudRunApp(options?: {
   env?: CloudRunEnv;
-  kv?: KVNamespace;
-}): Hono {
+  kv?: StateStore;
+}) {
   return createBaseLabApp<CloudRunEnv>({
     labSlug: 'data-byok',
     env: options?.env,

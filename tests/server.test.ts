@@ -5,10 +5,10 @@ import {
   buildKvDocId,
   FirestoreKvAdapter,
   MemoryKvAdapter,
+  resolvePublicOrigin,
   type FirestoreCollectionLike,
   type FirestoreKvDoc
-} from '../server/kvAdapter';
-import { resolvePublicOrigin } from '../server/origin';
+} from '@c2pig/lab-runtime';
 
 const TEST_ROUTER_SECRET = 'test-router-secret-value-0123456789';
 

@@ -8,7 +8,7 @@ import {
   SharedKeyTrapResult,
   TenantKeyState
 } from '../contracts/dataByokContract';
-import { ObservabilitySpan } from '../types';
+import type { ObservabilitySpan } from '@c2pig/lab-shell';
 
 const tenantKekStore = new Map<string, CryptoKey>();
 const tokenVault = new Map<string, { classification: string; masked_preview: string }>();

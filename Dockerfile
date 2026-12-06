@@ -3,11 +3,11 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    npm ci --no-audit --no-fund
 
 COPY tsconfig.server.json ./
 COPY server ./server
-COPY functions ./functions
 COPY src ./src
 RUN npm run build:server
 
@@ -19,7 +19,9 @@ ENV NODE_ENV=production
 ENV PORT=8080
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
+    npm ci --omit=dev --no-audit --no-fund && \
+    npm cache clean --force
 
 COPY --from=builder --chown=node:node /app/dist-server ./dist-server
 

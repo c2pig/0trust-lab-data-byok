@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { resetByokEngineStore } from './engine/dataByokEngine';
 import { DataByokPage } from './pages/DataByokPage';
 import { LabBriefModal } from './components/data-byok/LabBriefModal';
-import { LabLeaseGuard } from './shell';
+import { LabLeaseGuard } from '@c2pig/lab-shell';
 
 export default function App() {
   const [showLabBrief, setShowLabBrief] = useState(false);
