@@ -4,10 +4,11 @@ on:
   pull_request:
     branches: [main]
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 
 jobs:
   diagram-sync-check:
-    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-diagram-check.yml@main
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-diagram-check.yml@a69c5c0c46399cc6507291f4c111dfec526dd5fc # main

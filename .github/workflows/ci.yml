@@ -5,13 +5,14 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-  packages: read
+permissions: {}
 
 jobs:
   ci:
-    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-ci.yml@main
+    permissions:
+      contents: read
+      packages: read
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-ci.yml@a69c5c0c46399cc6507291f4c111dfec526dd5fc # main
     secrets:
       MANAGED_INFRA_READ_TOKEN: ${{ secrets.MANAGED_INFRA_READ_TOKEN }}
       NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
