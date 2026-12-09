@@ -6,7 +6,7 @@
   "repo": "c2pig/0trust-lab-data-byok",
   "routePath": "/data-byok",
   "apiPrefix": "/api/data-byok",
-  "standaloneUrl": "https://lab.0trust.dev/data-byok",
+  "standaloneUrl": "https://old-lab.0trust.dev/data-byok",
   "localDevPort": 5176,
   "archetype": "A",
   "seats": [
