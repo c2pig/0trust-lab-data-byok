@@ -37,6 +37,8 @@ interface StoredByokSessionRecord {
   updated_at: string;
 }
 
+// C6: Stored per-session synthetic KEK enables key-rotation and cryptographic-shredding demos;
+// raw_b64 holds synthetic lab key material only (never store real tenant keys or visitor secrets).
 interface StoredTenantKekRecord {
   session_id: string;
   tenant_id: string;
@@ -860,6 +862,8 @@ export async function onRequestPost(context: {
     sanitizedPayload[fieldPath] = currentValue;
   }
 
+  // C6: Echoes only the caller-submitted payload back to the same caller in the 403 response;
+  // raw_payload is omitted from StoredByokSessionRecord and never persisted to KV.
   if (blockedReason) {
     return jsonResponse(
       {
