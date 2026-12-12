@@ -12,7 +12,7 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-ci.yml@1d9e10c252d6fd98d16858dcadb8e44949801160 # main
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-ci.yml@04665180b5420a76229ec4f0d2a1c5e778adfd02 # main
     secrets:
       MANAGED_INFRA_READ_TOKEN: ${{ secrets.MANAGED_INFRA_READ_TOKEN }}
       NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
