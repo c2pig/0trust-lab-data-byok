@@ -20,7 +20,7 @@ jobs:
       deployments: write
       id-token: write
       packages: read
-    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-deploy.yml@1d9e10c252d6fd98d16858dcadb8e44949801160 # main
+    uses: c2pig/0trust.dev/.github/workflows/reusable-lab-deploy.yml@91958c12616a28b1ec33b5b77981de7755c0c883 # main
     with:
       lab_slug: data-byok
       pages_project_name: 0trust-lab-data-byok
@@ -32,4 +32,3 @@ jobs:
       GCP_DEPLOYER_SA: ${{ secrets.GCP_DEPLOYER_SA }}
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
       NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
-      HUB_DISPATCH_TOKEN: ${{ secrets.HUB_DISPATCH_TOKEN }}
